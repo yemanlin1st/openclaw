@@ -1,8 +1,12 @@
 ---
 summary: "Redirect to /automation"
-title: "Cron vs Heartbeat"
+title: "Cron vs heartbeat"
 ---
 
-# Cron vs Heartbeat
+This page moved. See [Automations vs Heartbeat](/automation#automations-vs-heartbeat) for the decision table.
 
-This page moved to [Automation & Tasks](/automation). See [Automation & Tasks](/automation) for the decision guide comparing cron and heartbeat.
+## Related
+
+- [Automations](/automation/cron-jobs)
+- [Heartbeat](/gateway/heartbeat)
+- [Background tasks](/automation/tasks)

@@ -1,12 +1,15 @@
+// Nextcloud Talk type declarations define plugin contracts.
 import type {
-  BlockStreamingCoalesceConfig,
+  ChannelDeliveryStreamingConfig,
+  MessageReceipt,
+} from "openclaw/plugin-sdk/channel-outbound";
+import type {
   DmConfig,
   DmPolicy,
   GroupPolicy,
+  OpenClawConfig,
   SecretInput,
 } from "../runtime-api.js";
-
-export type { DmPolicy, GroupPolicy };
 
 export type NextcloudTalkRoomConfig = {
   requireMention?: boolean;
@@ -20,6 +23,11 @@ export type NextcloudTalkRoomConfig = {
   allowFrom?: string[];
   /** Optional system prompt snippet for this room. */
   systemPrompt?: string;
+};
+
+type NextcloudTalkNetworkConfig = {
+  /** Dangerous opt-in for self-hosted Nextcloud Talk on trusted private/internal hosts. */
+  dangerouslyAllowPrivateNetwork?: boolean;
 };
 
 export type NextcloudTalkAccountConfig = {
@@ -65,21 +73,17 @@ export type NextcloudTalkAccountConfig = {
   dms?: Record<string, DmConfig>;
   /** Outbound text chunk size (chars). Default: 4000. */
   textChunkLimit?: number;
-  /** Chunking mode: "length" (default) splits by size; "newline" splits on every newline. */
-  chunkMode?: "length" | "newline";
-  /** Disable block streaming for this account. */
-  blockStreaming?: boolean;
-  /** Merge streamed block replies before sending. */
-  blockStreamingCoalesce?: BlockStreamingCoalesceConfig;
+  /** Delivery streaming config: chunk mode plus block streaming controls. */
+  streaming?: ChannelDeliveryStreamingConfig;
   /** Outbound response prefix override for this channel/account. */
   responsePrefix?: string;
   /** Media upload max size in MB. */
   mediaMaxMb?: number;
-  /** Allow fetching from private/internal IP addresses (e.g. localhost). Required for self-hosted Nextcloud on LAN/VPN. */
-  allowPrivateNetwork?: boolean;
+  /** Network policy overrides for self-hosted Nextcloud Talk on trusted private/internal hosts. */
+  network?: NextcloudTalkNetworkConfig;
 };
 
-export type NextcloudTalkConfig = {
+type NextcloudTalkConfig = {
   /** Optional per-account Nextcloud Talk configuration (multi-account). */
   accounts?: Record<string, NextcloudTalkAccountConfig>;
   /** Optional default account id when multiple accounts are configured. */
@@ -90,6 +94,7 @@ export type CoreConfig = {
   channels?: {
     "nextcloud-talk"?: NextcloudTalkConfig;
   };
+  gateway?: OpenClawConfig["gateway"];
   [key: string]: unknown;
 };
 
@@ -99,7 +104,7 @@ export type CoreConfig = {
  */
 
 /** Actor in the activity (the message sender). */
-export type NextcloudTalkActor = {
+type NextcloudTalkActor = {
   type: "Person";
   /** User ID in Nextcloud. */
   id: string;
@@ -108,7 +113,7 @@ export type NextcloudTalkActor = {
 };
 
 /** The message object in the activity. */
-export type NextcloudTalkObject = {
+type NextcloudTalkObject = {
   type: "Note";
   /** Message ID. */
   id: string;
@@ -121,7 +126,7 @@ export type NextcloudTalkObject = {
 };
 
 /** Target conversation/room. */
-export type NextcloudTalkTarget = {
+type NextcloudTalkTarget = {
   type: "Collection";
   /** Room token. */
   id: string;
@@ -141,6 +146,7 @@ export type NextcloudTalkWebhookPayload = {
 export type NextcloudTalkSendResult = {
   messageId: string;
   roomToken: string;
+  receipt: MessageReceipt;
   timestamp?: number;
 };
 
@@ -174,19 +180,15 @@ export type NextcloudTalkWebhookServerOptions = {
   path: string;
   secret: string;
   maxBodyBytes?: number;
+  authRateLimit?: {
+    maxRequests?: number;
+    windowMs?: number;
+  };
   readBody?: (req: import("node:http").IncomingMessage, maxBodyBytes: number) => Promise<string>;
   isBackendAllowed?: (backend: string) => boolean;
-  shouldProcessMessage?: (message: NextcloudTalkInboundMessage) => boolean | Promise<boolean>;
-  onMessage: (message: NextcloudTalkInboundMessage) => void | Promise<void>;
+  trustedProxies?: string[];
+  allowRealIpFallback?: boolean;
+  onWebhook: (rawBody: string) => Promise<"accepted" | "ignored">;
   onError?: (error: Error) => void;
   abortSignal?: AbortSignal;
-};
-
-/** Options for sending a message. */
-export type NextcloudTalkSendOptions = {
-  baseUrl: string;
-  secret: string;
-  roomToken: string;
-  message: string;
-  replyTo?: string;
 };

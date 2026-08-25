@@ -1,8 +1,9 @@
+// Check No Random Messaging Tmp tests cover check no random messaging tmp script behavior.
 import { describe, expect, it } from "vitest";
 import {
   findMessagingTmpdirCallLines,
   messagingTmpdirGuardSourceRoots,
-} from "../../scripts/check-no-random-messaging-tmp.mjs";
+} from "../../scripts/check-no-random-messaging-tmp.mts";
 
 describe("check-no-random-messaging-tmp", () => {
   it("finds os.tmpdir calls imported from node:os", () => {
@@ -34,7 +35,7 @@ describe("check-no-random-messaging-tmp", () => {
       // os.tmpdir()
       const text = "tmpdir()";
     `;
-    expect(findMessagingTmpdirCallLines(source)).toEqual([]);
+    expect(findMessagingTmpdirCallLines(source)).toStrictEqual([]);
   });
 
   it("ignores tmpdir symbols that are not imported from node:os", () => {
@@ -42,7 +43,7 @@ describe("check-no-random-messaging-tmp", () => {
       const tmpdir = () => "/tmp";
       const dir = tmpdir();
     `;
-    expect(findMessagingTmpdirCallLines(source)).toEqual([]);
+    expect(findMessagingTmpdirCallLines(source)).toStrictEqual([]);
   });
 
   it("guards src/media against host tmpdir usage", () => {
