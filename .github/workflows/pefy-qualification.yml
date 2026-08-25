@@ -1,0 +1,123 @@
+name: PEFY OpenClaw Qualification
+
+on:
+  pull_request:
+    branches:
+      - qualification/upstream-base-2026-08-25
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pefy-openclaw-qualification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false"
+  OPENCLAW_DISABLE_LIVE_TESTS: "1"
+
+jobs:
+  core:
+    name: core qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-node-env
+        with:
+          node-version: "24.x"
+          install-bun: "false"
+          install-deps: "true"
+          frozen-lockfile: "true"
+          cache-mode: "off"
+      - name: Verify version and schema declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const p = require('./package.json')
+          if (p.version !== '2026.8.1') throw new Error(`unexpected version ${p.version}`)
+          if (p.openclaw?.schemaVersions?.state !== 9) throw new Error('unexpected state schema')
+          if (p.openclaw?.schemaVersions?.agent !== 17) throw new Error('unexpected agent schema')
+          console.log(JSON.stringify({version:p.version,state:p.openclaw.schemaVersions.state,agent:p.openclaw.schemaVersions.agent}))
+          NODE
+      - name: Dependency vulnerability gate
+        run: pnpm deps:vuln:gate
+      - name: Base config schema check
+        run: pnpm check:base-config-schema
+      - name: SQLite session schema check
+        run: pnpm sqlite:sessions-schema:check
+      - name: Plugin SDK surface check
+        run: pnpm plugin-sdk:surface:check
+      - name: Plugin contracts
+        run: pnpm test:contracts:plugins
+      - name: Authentication compatibility tests
+        run: pnpm test:auth:compat
+      - name: Strict build smoke
+        run: pnpm build:strict-smoke
+      - name: CLI smoke
+        run: node openclaw.mjs --help
+
+  architecture:
+    name: static architecture controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-node-env
+        with:
+          node-version: "24.x"
+          install-bun: "false"
+          install-deps: "true"
+          frozen-lockfile: "true"
+          cache-mode: "off"
+      - name: No conflict markers
+        run: pnpm check:no-conflict-markers
+      - name: Workflow checks
+        run: pnpm check:workflows
+      - name: Runtime sidecars
+        run: pnpm runtime-sidecars:check
+      - name: Plugin inventory
+        run: pnpm plugins:inventory:check
+      - name: Plugin version sync
+        run: pnpm plugins:sync:check
+
+  lint-core:
+    name: core oxlint stripe ${{ matrix.stripe }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        stripe: [1, 2, 3, 4]
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-node-env
+        with:
+          node-version: "24.x"
+          install-bun: "false"
+          install-deps: "true"
+          frozen-lockfile: "true"
+          cache-mode: "off"
+      - name: Run resource-bounded core oxlint stripe
+        env:
+          OPENCLAW_OXLINT_SHARDS_SERIAL: "1"
+        run: >-
+          node --import tsx scripts/run-oxlint-shards.mts
+          --only=core
+          --split-core
+          --core-stripe=${{ matrix.stripe }}/4
