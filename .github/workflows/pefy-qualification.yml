@@ -64,10 +64,10 @@ jobs:
       - name: CLI smoke
         run: node openclaw.mjs --help
 
-  static:
-    name: static and architecture
+  architecture:
+    name: static architecture controls
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -91,5 +91,33 @@ jobs:
         run: pnpm plugins:inventory:check
       - name: Plugin version sync
         run: pnpm plugins:sync:check
-      - name: Core lint
-        run: pnpm lint:core
+
+  lint-core:
+    name: core oxlint stripe ${{ matrix.stripe }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        stripe: [1, 2, 3, 4]
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-node-env
+        with:
+          node-version: "24.x"
+          install-bun: "false"
+          install-deps: "true"
+          frozen-lockfile: "true"
+          cache-mode: "off"
+      - name: Run resource-bounded core oxlint stripe
+        env:
+          OPENCLAW_OXLINT_SHARDS_SERIAL: "1"
+        run: >-
+          node --import tsx scripts/run-oxlint-shards.mts
+          --only=core
+          --split-core
+          --core-stripe=${{ matrix.stripe }}/4
