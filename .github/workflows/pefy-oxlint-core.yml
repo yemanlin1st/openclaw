@@ -1,0 +1,43 @@
+name: PEFY OpenClaw Core Lint Qualification
+
+on:
+  pull_request:
+    branches:
+      - qualification/upstream-base-2026-08-25
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pefy-openclaw-oxlint-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-lint-stripe:
+    name: core-lint (${{ matrix.stripe }}/4)
+    strategy:
+      fail-fast: false
+      matrix:
+        stripe: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+      PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false"
+      OPENCLAW_DISABLE_LIVE_TESTS: "1"
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-node-env
+        with:
+          node-version: "24.x"
+          install-bun: "false"
+          install-deps: "true"
+          frozen-lockfile: "true"
+          cache-mode: "off"
+      - name: Run core oxlint stripe
+        run: node --import tsx scripts/run-oxlint-shards.mts --only=core --split-core --core-stripe=${{ matrix.stripe }}/4
